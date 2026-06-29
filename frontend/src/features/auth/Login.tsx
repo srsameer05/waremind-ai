@@ -5,6 +5,7 @@ import { z } from "zod"
 import { Link, useNavigate } from "react-router-dom"
 import { useAuth } from "@/hooks/useAuth"
 import { Shield, Eye, EyeOff, Loader2, Warehouse } from "lucide-react"
+import { GoogleSignInButton } from "@/components/GoogleSignInButton"
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -140,6 +141,16 @@ export const Login: React.FC = () => {
                 )}
               </button>
             </form>
+
+            <div className="relative flex py-4 items-center">
+              <div className="flex-grow border-t border-white/5"></div>
+              <span className="flex-shrink mx-3 text-[10px] text-neutral-500 font-bold uppercase tracking-wider">Or continue with</span>
+              <div className="flex-grow border-t border-white/5"></div>
+            </div>
+
+            <div className="space-y-3">
+              <GoogleSignInButton />
+            </div>
 
             <div className="mt-6 border-t border-white/5 pt-4 text-center">
               <span className="text-neutral-500 text-xs">Don't have an organization? </span>

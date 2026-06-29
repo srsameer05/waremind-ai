@@ -45,3 +45,9 @@ class UserResponse(UserBase):
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class GoogleLoginRequest(BaseModel):
+    credential: str = Field(..., description="Google ID Token or Mock Email in demo mode")
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None

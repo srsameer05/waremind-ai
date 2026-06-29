@@ -141,5 +141,67 @@ class AuthService:
             db_token.is_revoked = True
             db.add(db_token)
 
+    async def authenticate_google_user(
+        self,
+        db: AsyncSession,
+        credential: str,
+        first_name: Optional[str] = None,
+        last_name: Optional[str] = None,
+    ) -> User:
+        """Authenticate user using Google ID Token. In demo mode, credential is the email itself."""
+        email = credential.strip()
+        
+        # Validation for demo mode email
+        if not re.match(r"[^@]+@[^@]+\.[^@]+", email):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid Google credentials format",
+            )
+
+        # 1. Check if user already exists
+        user = await user_repo.get_by_email(db, email)
+        if user:
+            if user.status != "active":
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="User inactive or suspended",
+                )
+            return user
+
+        # 2. User doesn't exist - Auto-provision new Tenant & User Owner
+        username = email.split("@")[0]
+        tenant_name = f"{username.capitalize()}'s Hub"
+        
+        # Generate unique slug
+        base_slug = slugify(tenant_name)
+        slug = base_slug
+        counter = 1
+        while await tenant_repo.get_by_slug(db, slug):
+            slug = f"{base_slug}-{counter}"
+            counter += 1
+
+        # Create Tenant
+        tenant_db = await tenant_repo.create(
+            db, obj_in={"name": tenant_name, "slug": slug}
+        )
+
+        # Create User Owner (generate a random hash for password since they use SSO)
+        random_pwd = str(uuid.uuid4())
+        hashed_password = security.get_password_hash(random_pwd)
+        
+        user_db = await user_repo.create(
+            db,
+            obj_in={
+                "tenant_id": tenant_db.id,
+                "email": email,
+                "hashed_password": hashed_password,
+                "first_name": first_name or username.capitalize(),
+                "last_name": last_name or "",
+                "role": "owner",
+                "status": "active",
+            },
+        )
+        return user_db
+
 
 auth_service = AuthService()

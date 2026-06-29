@@ -17,6 +17,7 @@ interface AuthContextType {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   signUp: (tenantName: string, email: string, password: string, firstName?: string, lastName?: string) => Promise<void>
+  loginWithGoogle: (email: string, firstName?: string, lastName?: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -126,8 +127,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null)
   }
 
+  const loginWithGoogle = async (email: string, firstName?: string, lastName?: string) => {
+    setLoading(true)
+    try {
+      const data = await api.post<{ access_token: string; refresh_token: string }>("/auth/google", {
+        credential: email,
+        first_name: firstName || null,
+        last_name: lastName || null,
+      })
+      setAccessToken(data.access_token)
+      setStoredRefreshToken(data.refresh_token)
+      await fetchProfile()
+    } catch (err) {
+      setAccessToken(null)
+      setStoredRefreshToken(null)
+      throw err
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, signUp, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signUp, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   )

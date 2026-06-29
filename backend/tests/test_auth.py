@@ -108,3 +108,41 @@ async def test_auth_flow(client: AsyncClient):
     response = await client.post("/api/v1/auth/logout", json=logout_req, headers=op_headers)
     assert response.status_code == 200
     assert response.json()["message"] == "Logged out successfully"
+
+
+async def test_google_auth_flow(client: AsyncClient):
+    # 1. Login with a brand new Gmail (should auto-register and return tokens)
+    google_data = {
+        "credential": "newuser@gmail.com",
+        "first_name": "Google",
+        "last_name": "User",
+    }
+    response = await client.post("/api/v1/auth/google", json=google_data)
+    assert response.status_code == 200
+    tokens = response.json()
+    assert "access_token" in tokens
+    assert "refresh_token" in tokens
+
+    # Verify that the profile was created with Owner role
+    access_token = tokens["access_token"]
+    headers = {"Authorization": f"Bearer {access_token}"}
+    response = await client.get("/api/v1/users/me", headers=headers)
+    assert response.status_code == 200
+    profile = response.json()
+    assert profile["email"] == "newuser@gmail.com"
+    assert profile["role"] == "owner"
+
+    # 2. Login with the same Gmail again (should return tokens without error)
+    response = await client.post("/api/v1/auth/google", json=google_data)
+    assert response.status_code == 200
+    new_tokens = response.json()
+    assert "access_token" in new_tokens
+
+    # 3. Try logging in with invalid email credential format (should fail)
+    bad_data = {
+        "credential": "not_an_email",
+    }
+    response = await client.post("/api/v1/auth/google", json=bad_data)
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid Google credentials format"
+

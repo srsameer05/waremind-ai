@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.schemas.user import UserRegister, UserLogin, UserResponse
+from app.schemas.user import UserRegister, UserLogin, UserResponse, GoogleLoginRequest
 from app.schemas.token import Token, TokenRefreshRequest
 from app.services.auth import auth_service
 from app.api.deps import get_current_active_user
@@ -52,3 +52,18 @@ async def logout(
     """Revoke the current refresh token and terminate the active session."""
     await auth_service.revoke_session(db, logout_data.refresh_token)
     return {"message": "Logged out successfully"}
+
+
+@router.post("/google", response_model=Token)
+async def google_login(
+    google_data: GoogleLoginRequest, db: AsyncSession = Depends(get_db)
+):
+    """Authenticate via Google SSO (supports mock email in demo mode)."""
+    user = await auth_service.authenticate_google_user(
+        db,
+        credential=google_data.credential,
+        first_name=google_data.first_name,
+        last_name=google_data.last_name,
+    )
+    return await auth_service.create_session(db, user)
+
